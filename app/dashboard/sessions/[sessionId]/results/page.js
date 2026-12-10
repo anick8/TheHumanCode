@@ -2,7 +2,7 @@
 
 import HelpLink from '@/components/HelpLink'
 import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import ResultsChart from '@/components/ResultsChart'
 import { formatDateTime } from '@/lib/utils'
@@ -17,6 +17,7 @@ const RESULTS_MODE_LABELS = { live: 'Live results', after_all: 'After all questi
 
 export default function SessionResultsPage() {
   const params = useParams()
+  const router = useRouter()
   const [session, setSession] = useState(null)
   const [questions, setQuestions] = useState([])
   const [optionsByQuestion, setOptionsByQuestion] = useState({})
@@ -86,6 +87,8 @@ export default function SessionResultsPage() {
         .single()
 
       if (error) throw error
+      // A Team Split has no results view; its roster is on the session page.
+      if (data.session_type === 'groups') return router.replace(`/dashboard/sessions/${sessionId}`)
       setSession(data)
 
       if (data.participation_mode === 'identified') {

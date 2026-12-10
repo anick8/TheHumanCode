@@ -8,6 +8,7 @@ import QRCodeDisplay from '@/components/QRCodeDisplay'
 import SessionForm from '@/components/SessionForm'
 import QuestionEditor from '@/components/QuestionEditor'
 import WheelEntriesPanel from '@/components/WheelEntriesPanel'
+import GroupsPanel from '@/components/GroupsPanel'
 import { mergeWords } from '@/lib/pictionaryWords'
 import PictionaryWordsPanel from '@/components/PictionaryWordsPanel'
 import AssistantPanel from '@/components/AssistantPanel'
@@ -101,6 +102,7 @@ export default function SessionDetailPage() {
   const isTreasureHunt = session?.session_type === 'treasure_hunt'
   const isWheel = session?.session_type === 'wheel'
   const isPictionary = session?.session_type === 'pictionary'
+  const isGroups = session?.session_type === 'groups'
 
   useEffect(() => {
     if (sessionId) {
@@ -731,7 +733,7 @@ export default function SessionDetailPage() {
                   Legacy · unscored
                 </span>
               )}
-              {!isComments && !isTreasureHunt && !isWheel && !isPictionary && (
+              {!isComments && !isTreasureHunt && !isWheel && !isPictionary && !isGroups && (
                 <span className="inline-flex items-center rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-accent">
                   {RESULTS_MODE_LABELS[session.results_mode] || session.results_mode}
                 </span>
@@ -750,7 +752,7 @@ export default function SessionDetailPage() {
                 {presentLabel(session, questions.length)}
               </button>
             )}
-            {canEdit && !isWheel && (
+            {canEdit && !isWheel && !isGroups && (
               <button
                 onClick={() => setAssistantOpen(true)}
                 className="inline-flex items-center justify-center rounded-lg border border-border bg-card px-6 py-3 text-base font-semibold text-foreground shadow-sm hover:bg-muted transition-colors"
@@ -772,7 +774,7 @@ export default function SessionDetailPage() {
               Design
             </button>
             )}
-            {!isTreasureHunt && (
+            {!isTreasureHunt && !isGroups && (
               <button
                 onClick={viewResults}
                 className="inline-flex items-center justify-center rounded-lg border border-border bg-card px-6 py-3 text-base font-semibold text-foreground shadow-sm hover:bg-muted transition-colors"
@@ -812,7 +814,7 @@ export default function SessionDetailPage() {
             <svg className="mr-2 h-5 w-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            {isWheel ? 'Entries' : isPictionary ? 'Words' : 'Questions'}
+            {isWheel ? 'Entries' : isPictionary ? 'Words' : isGroups ? 'Groups' : 'Questions'}
           </button>
           <button
             onClick={() => setActiveTab('qr')}
@@ -849,6 +851,8 @@ export default function SessionDetailPage() {
         <WheelEntriesPanel sessionId={sessionId} pollMs={5000} disabled={!canEdit} />
       )}
 
+      {activeTab === 'questions' && isGroups && <GroupsPanel sessionId={sessionId} />}
+
       {activeTab === 'questions' && isPictionary && (saveError || saveMessage) && (
         <p role="status" className={`mb-4 text-sm font-medium ${saveError ? 'text-destructive' : 'text-emerald-300'}`}>
           {saveError || saveMessage}
@@ -859,7 +863,7 @@ export default function SessionDetailPage() {
         <PictionaryWordsPanel key={wordsKey} sessionId={sessionId} locked={hasRounds} disabled={!canEdit} />
       )}
 
-      {activeTab === 'questions' && !isWheel && !isPictionary && (
+      {activeTab === 'questions' && !isWheel && !isPictionary && !isGroups && (
         <div className="space-y-8">
           <fieldset disabled={readOnly} className={readOnly ? 'min-w-0 opacity-70' : 'min-w-0'}>
           <QuestionEditor
@@ -1002,7 +1006,7 @@ export default function SessionDetailPage() {
         </div>
       )}
 
-      {canEdit && !isWheel && (
+      {canEdit && !isWheel && !isGroups && (
         <AssistantPanel
           open={assistantOpen}
           onClose={() => setAssistantOpen(false)}
