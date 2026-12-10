@@ -36,8 +36,8 @@ export default function SessionInspector({
 }) {
   const [copied, setCopied] = useState(false)
   const typeCopy = copyFor(session.session_type)
-  // Wheel and Pictionary have no Questions to count.
-  const isWheel = session.session_type === 'wheel' || session.session_type === 'pictionary'
+  // Wheel, Pictionary and Team Split have no Questions to count.
+  const isWheel = ['wheel', 'pictionary', 'groups'].includes(session.session_type)
   const isHunt = session.session_type === 'treasure_hunt'
   const isComments = session.session_type === 'comments'
   const joinUrl = `${getAppUrl()}/vote/${session.slug}`

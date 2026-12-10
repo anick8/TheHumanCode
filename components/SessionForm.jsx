@@ -50,7 +50,7 @@ export default function SessionForm({ onSubmit, initialData = null, loading = fa
       // The join limit is exposed for wheels only.
       ...(type !== 'wheel' ? { max_participants: null } : {}),
       // A wheel or Pictionary always requires a name and never an ID (DB-enforced preset).
-      ...(type === 'wheel' || type === 'pictionary' ? { identity_requires_name: true, identity_requires_id: false } : {}),
+      ...(['wheel', 'pictionary', 'groups'].includes(type) ? { identity_requires_name: true, identity_requires_id: false } : {}),
     }))
   }
 
@@ -78,7 +78,7 @@ export default function SessionForm({ onSubmit, initialData = null, loading = fa
         if (values.session_type !== 'wheel') {
           next.max_participants = null
         }
-        if (values.session_type === 'wheel' || values.session_type === 'pictionary') {
+        if (['wheel', 'pictionary', 'groups'].includes(values.session_type)) {
           next.identity_requires_name = true
           next.identity_requires_id = false
         }
@@ -398,9 +398,42 @@ export default function SessionForm({ onSubmit, initialData = null, loading = fa
                 </div>
               </div>
             </label>
+
+            <label className={`relative rounded-lg border p-4 transition-colors ${
+              lockParticipation ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+            } ${
+              formData.session_type === 'groups'
+                ? 'border-ring bg-muted ring-2 ring-primary/20'
+                : 'border-border hover:bg-muted'
+            }`}>
+              <input
+                type="radio"
+                name="session_type"
+                value="groups"
+                checked={formData.session_type === 'groups'}
+                onChange={(e) => setSessionType(e.target.value)}
+                disabled={lockParticipation}
+                className="sr-only"
+              />
+              <div className="flex items-start">
+                <div className="flex-shrink-0">
+                  <div className="h-5 w-5 rounded-full border flex items-center justify-center">
+                    <div className={`h-2.5 w-2.5 rounded-full ${
+                      formData.session_type === 'groups' ? 'bg-primary' : 'bg-transparent'
+                    }`} />
+                  </div>
+                </div>
+                <div className="ml-3">
+                  <span className="block text-sm font-semibold text-foreground">Team Split</span>
+                  <span className="block mt-1 text-sm text-muted-foreground">
+                    Attendees join with a name, you split them into random groups, and each phone turns its group&apos;s colour.
+                  </span>
+                </div>
+              </div>
+            </label>
           </div>
 
-          {formData.session_type !== 'poll' && formData.session_type !== 'treasure_hunt' && formData.session_type !== 'wheel' && formData.session_type !== 'pictionary' && (
+          {!['poll', 'treasure_hunt', 'wheel', 'pictionary', 'groups'].includes(formData.session_type) && (
             <div className="mt-4 space-y-3 rounded-lg border border-border bg-muted/60 p-4">
               <label className={`flex items-start gap-3 ${lockParticipation ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}>
                 <input
@@ -490,6 +523,8 @@ export default function SessionForm({ onSubmit, initialData = null, loading = fa
                 ? 'Each clue is reached only by scanning its own hidden QR code. Scanning collects no names or IDs.'
                 : formData.session_type === 'pictionary'
                   ? 'Attendees join with a name and take turns drawing; the server judges guesses against your word list. Always scored. The type is locked after the first round.'
+                : formData.session_type === 'groups'
+                  ? 'Attendees join with just a name. You choose the number of groups on the presenter screen. The type is locked while the room is split.'
                 : formData.session_type === 'wheel'
                   ? 'Attendees join with just a name (up to 24 characters), which puts them on the wheel. You can also add entries yourself. The type is locked after the first spin.'
                 : `Quiz and comments sessions attach ${formData.session_type === 'quiz' ? 'answers' : 'comments'} to a name and/or ID so you can see who responded. Participants are not authenticated, so an ID only prevents duplicate entries - it is not verified.`}

@@ -6,6 +6,7 @@ import SessionLogo from '@/components/SessionLogo'
 import WheelArt from '@/components/WheelArt'
 import { DEFAULT_TYPE } from '@/lib/previewPlan'
 import { wheelPalette } from '@/lib/wheelPalette'
+import { GROUP_COLORS, textOn } from '@/lib/groupPalette'
 import { CheckIcon } from '@/app/dashboard/components/icons'
 
 const COLOR_KEYS = ['primary', 'background', 'foreground', 'card']
@@ -97,6 +98,13 @@ function MiniScreen({ type, theme, title, content }) {
         </svg>
         <span className="mt-auto block rounded-md border border-border bg-card px-2 py-1 text-[10px] text-foreground">{content.people.guesses[0].body}</span>
       </>
+    ),
+    groups: (
+      <div className="mt-1 grid flex-1 grid-cols-2 gap-1.5">
+        {GROUP_COLORS.slice(0, 4).map((c) => (
+          <span key={c.name} className="flex items-center justify-center rounded-md text-[10px] font-bold" style={{ background: c.hex, color: textOn(c.hex) }}>{c.name}</span>
+        ))}
+      </div>
     ),
     treasure_hunt: (
       <div className="mt-1 flex flex-1 flex-col justify-center rounded-md border border-border bg-card p-2 text-center">

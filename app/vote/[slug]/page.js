@@ -12,6 +12,7 @@ import JoinGate from '@/components/JoinGate'
 import Leaderboard from '@/components/Leaderboard'
 import { RoundBoard, RoundRecap } from '@/components/RoundBoard'
 import WheelPhone from '@/components/WheelPhone'
+import GroupsPhone from '@/components/GroupsPhone'
 import PictionaryPhone from '@/components/PictionaryPhone'
 import { generateVoterToken } from '@/lib/utils'
 
@@ -818,6 +819,20 @@ export default function VotingPage() {
           </div>
         </header>
         <WheelPhone participant={participant} onSwitch={switchParticipant} />
+      </SessionTheme>
+    )
+  }
+
+  if (session.session_type === 'groups' && participant) {
+    return (
+      <SessionTheme theme={session.theme} className="min-h-screen bg-gradient-to-br from-background to-muted">
+        <header className="border-b border-border bg-card">
+          <div className="container mx-auto flex items-center gap-4 px-4 py-4">
+            <SessionLogo theme={session.theme} className="h-10 shrink-0" />
+            <h1 className="font-display truncate text-xl font-bold text-foreground">{session.title}</h1>
+          </div>
+        </header>
+        <GroupsPhone participant={participant} onSwitch={switchParticipant} />
       </SessionTheme>
     )
   }

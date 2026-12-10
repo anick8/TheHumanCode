@@ -408,6 +408,20 @@ function WinnerPreview({ theme, title, content }) {
   )
 }
 
+// ---- Team Split -------------------------------------------------------------
+
+// The group colour fills the phone; the theme only shows on the waiting screen.
+function GroupedPreview({ theme, title }) {
+  return (
+    <PhoneFrame theme={theme} title={title} subtitle="Team Split">
+      <div className="rounded-2xl border border-border bg-card p-8 text-center shadow-lg">
+        <h2 className="font-display text-2xl font-bold text-foreground">You&apos;re in ✓</h2>
+        <p className="mt-2 text-muted-foreground">Waiting for the host to split the groups…</p>
+      </div>
+    </PhoneFrame>
+  )
+}
+
 // ---- Dispatch ---------------------------------------------------------------
 
 export default function PreviewFor({ tab, theme, title, content }) {
@@ -427,6 +441,7 @@ export default function PreviewFor({ tab, theme, title, content }) {
     case 'joining': return <JoiningPreview {...props} />
     case 'wheel': return <WheelPreview {...props} picked={false} />
     case 'pick': return <WheelPreview {...props} picked />
+    case 'grouped': return <GroupedPreview {...props} />
     case 'clue': return <CluePreview {...props} />
     case 'drawing': return <DrawingPreview {...props} />
     case 'guessing': return <GuessingPreview {...props} />

@@ -297,3 +297,33 @@ DECLARE v_session uuid := pg_temp.drawing_round(p_word);
 BEGIN
   RETURN (SELECT g.won FROM public.submit_pictionary_guess((pg_temp.guesser_tokens(v_session))[1], p_guess) g);
 END $$;
+
+
+-- ============================================================================
+-- Team Split fixtures
+-- ============================================================================
+
+-- An active Team Split owned by a fresh organizer, who is left acting.
+CREATE FUNCTION pg_temp.make_groups() RETURNS uuid
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_owner uuid := gen_random_uuid();
+  v_session uuid := gen_random_uuid();
+BEGIN
+  INSERT INTO auth.users (id, email) VALUES (v_owner, v_owner || '@test.local');
+  PERFORM pg_temp.grant_to(v_owner, now() - interval '1 day', NULL);
+  INSERT INTO public.sessions (id, owner_id, title, slug, session_type, participation_mode,
+                               identity_requires_name, identity_requires_id, is_scored, is_active)
+  VALUES (v_session, v_owner, 'Scenario split', 'scn-' || v_session, 'groups', 'identified',
+          true, false, false, true);
+  PERFORM pg_temp.act_as_owner(v_session);
+  RETURN v_session;
+END $$;
+
+-- Group sizes in group order, e.g. '{3,2}'.
+CREATE FUNCTION pg_temp.group_sizes(p_session uuid) RETURNS bigint[]
+LANGUAGE sql AS $$
+  SELECT array_agg(n ORDER BY group_index) FROM (
+    SELECT group_index, count(*) AS n FROM public.participants
+     WHERE session_id = p_session GROUP BY group_index) t
+$$;

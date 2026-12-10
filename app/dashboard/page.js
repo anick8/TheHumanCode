@@ -32,8 +32,8 @@ import SessionInspector from './components/SessionInspector'
 
 // Preferred chip order; any unknown future type is appended after these.
 // Types whose sessions have no Questions to count.
-const NO_QUESTIONS = ['wheel', 'pictionary']
-const TYPE_ORDER = ['poll', 'quiz', 'wheel', 'treasure_hunt', 'pictionary', 'comments']
+const NO_QUESTIONS = ['wheel', 'pictionary', 'groups']
+const TYPE_ORDER = ['poll', 'quiz', 'wheel', 'treasure_hunt', 'pictionary', 'groups', 'comments']
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
 
