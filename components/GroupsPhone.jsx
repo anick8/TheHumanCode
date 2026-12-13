@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { GROUP_COLORS, textOn } from '@/lib/groupPalette'
+import { GROUP_COLORS, colorFor, textOn } from '@/lib/groupPalette'
 
 const POLL_MS = 3000
 
@@ -11,6 +11,7 @@ const POLL_MS = 3000
 export default function GroupsPhone({ participant, onSwitch }) {
   const [group, setGroup] = useState(null)
   const [teamName, setTeamName] = useState(null)
+  const [teamHex, setTeamHex] = useState(null)
   const joinToken = participant?.join_token
 
   useEffect(() => {
@@ -22,6 +23,7 @@ export default function GroupsPhone({ participant, onSwitch }) {
       if (error || cancelled) return
       setGroup(data?.[0]?.group_index ?? null)
       setTeamName(data?.[0]?.group_name ?? null)
+      setTeamHex(data?.[0]?.group_color ?? null)
     }
     load()
     const timer = setInterval(load, POLL_MS)
@@ -34,7 +36,7 @@ export default function GroupsPhone({ participant, onSwitch }) {
     }
   }, [joinToken])
 
-  const color = GROUP_COLORS[group]
+  const color = GROUP_COLORS[group] && (colorFor(teamHex) || GROUP_COLORS[group])
 
   if (color) {
     return (

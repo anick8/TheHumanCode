@@ -82,6 +82,27 @@ BEGIN
     RAISE EXCEPTION 'an out-of-range group was renamed';
   END IF;
 
+  -- Colours are by slot too: they reach the phone, survive a shuffle, and blank resets.
+  PERFORM public.recolor_group(v_session, 1, ' #AABBCC ');
+  IF (SELECT g.group_color FROM public.get_my_group(v_token) g)
+     IS DISTINCT FROM (CASE WHEN (SELECT group_index FROM public.participants WHERE join_token = v_token) = 1 THEN '#aabbcc' END) THEN
+    RAISE EXCEPTION 'recolour did not reach get_my_group';
+  END IF;
+  PERFORM public.split_groups(v_session, 2);
+  IF (SELECT group_colors[2] FROM public.sessions WHERE id = v_session) <> '#aabbcc' THEN
+    RAISE EXCEPTION 'a shuffle lost the team colour';
+  END IF;
+  PERFORM public.recolor_group(v_session, 1, '');
+  IF (SELECT group_colors[2] FROM public.sessions WHERE id = v_session) IS NOT NULL THEN
+    RAISE EXCEPTION 'a blank colour did not revert to the default';
+  END IF;
+  IF pg_temp.error_of(format('SELECT public.recolor_group(%L, 0, %L)', v_session, 'red')) IS NULL THEN
+    RAISE EXCEPTION 'a non-hex colour was accepted';
+  END IF;
+  IF pg_temp.error_of(format('SELECT public.recolor_group(%L, 8, %L)', v_session, '#aabbcc')) IS NULL THEN
+    RAISE EXCEPTION 'an out-of-range group was recoloured';
+  END IF;
+
   -- Moving: lands in the chosen group; the lobby and out-of-range groups are refused.
   PERFORM public.move_to_group((SELECT id FROM public.participants WHERE join_token = v_token), 0);
   IF (SELECT group_index FROM public.participants WHERE join_token = v_token) <> 0 THEN
