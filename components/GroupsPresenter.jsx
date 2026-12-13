@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import InstagramBadge from '@/components/InstagramBadge'
 import { createClient } from '@/lib/supabase/client'
-import { MIN_GROUPS, MAX_GROUPS, GROUP_COLORS, textOn, groupMembers } from '@/lib/groupPalette'
+import GroupHeader from '@/components/GroupHeader'
+import { MIN_GROUPS, MAX_GROUPS, groupMembers } from '@/lib/groupPalette'
 
 const POLL_MS = 3000
 
@@ -16,7 +17,7 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
   const [groupCount, setGroupCount] = useState(null) // null: lobby
   const [names, setNames] = useState(null)
   const [colors, setColors] = useState(null)
-  const [pickerFor, setPickerFor] = useState(null) // slot whose palette is open
+  // shortcut: the lobby count is page state, so a reload goes back to 2 cards; save it if hosts ask (group_count null means lobby).
   const [wanted, setWanted] = useState(MIN_GROUPS)
   const [showQr, setShowQr] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -63,6 +64,7 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
 
   const groups = groupMembers(people, groupCount, names, colors)
   const split = groups.length > 0
+  const cards = groupMembers([], wanted, names, colors) // lobby: one editable card per group
   const enough = people.length >= wanted
   const btn = 'rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed'
   const qr = (size) => (
@@ -94,6 +96,13 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
                     <span key={p.id} className="rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground">{p.name}</span>
                   ))}
                 </div>
+                <ul data-testid="team-cards" className="grid w-full max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
+                  {cards.map((g, i) => (
+                    <li key={i} className="rounded-2xl border border-border bg-card shadow-lg">
+                      <GroupHeader g={g} i={i} groups={cards} sessionId={sessionId} isOwner={isOwner} busy={busy} save={run} showCount={false} className="rounded-2xl" />
+                    </li>
+                  ))}
+                </ul>
               </>
             )}
           </div>
@@ -114,71 +123,7 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
                   } : undefined}
                   className={`rounded-2xl border bg-card shadow-lg ${overIndex === i ? 'border-foreground ring-4 ring-foreground/40' : 'border-border'}`}
                 >
-                  <div className="relative flex items-baseline justify-between gap-2 rounded-t-2xl px-4 py-3" style={{ background: g.hex, color: textOn(g.hex) }}>
-                    {isOwner && (
-                      <button
-                        type="button"
-                        aria-label={`Change ${g.color} group colour`}
-                        aria-expanded={pickerFor === i}
-                        onClick={() => setPickerFor(pickerFor === i ? null : i)}
-                        className="size-5 shrink-0 self-center rounded-full border-2 border-current"
-                        style={{ background: g.hex }}
-                      />
-                    )}
-                    {isOwner ? (
-                      <input
-                        key={g.name}
-                        defaultValue={g.name}
-                        maxLength={30}
-                        aria-label={`Rename ${g.color} group`}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') e.currentTarget.blur()
-                          if (e.key === 'Escape') { e.currentTarget.value = g.name; e.currentTarget.blur() }
-                        }}
-                        onBlur={(e) => {
-                          const value = e.currentTarget.value.trim()
-                          if (value !== g.name) run('rename_group', { p_session_id: sessionId, p_index: i, p_name: value === g.color ? '' : value })
-                        }}
-                        className="min-w-0 flex-1 truncate rounded bg-transparent font-display text-2xl font-bold uppercase outline-none hover:bg-black/10 focus:bg-black/15"
-                      />
-                    ) : (
-                      <h2 className="font-display text-2xl font-bold uppercase">{g.name}</h2>
-                    )}
-                    <span className="text-lg font-bold tabular-nums">{g.members.length}</span>
-                    {pickerFor === i && (
-                      <div role="group" aria-label="Group colour" className="absolute left-2 top-full z-10 mt-1 grid grid-cols-7 gap-1.5 rounded-xl border border-border bg-card p-2 shadow-xl">
-                        {GROUP_COLORS.map((c) => {
-                          const taken = groups.some((o, j) => j !== i && o.hex === c.hex)
-                          return (
-                            <button
-                              key={c.hex}
-                              type="button"
-                              title={c.name}
-                              aria-label={c.name}
-                              aria-pressed={c.hex === g.hex}
-                              disabled={taken || busy}
-                              onClick={() => { setPickerFor(null); if (c.hex !== g.hex) run('recolor_group', { p_session_id: sessionId, p_index: i, p_hex: c.hex }) }}
-                              className={`size-7 rounded-full border border-border disabled:opacity-25 ${c.hex === g.hex ? 'ring-2 ring-foreground' : ''}`}
-                              style={{ background: c.hex }}
-                            />
-                          )
-                        })}
-                        <label className="relative flex size-7 cursor-pointer items-center justify-center rounded-full border border-dashed border-foreground text-xs font-bold text-foreground" title="Custom colour">
-                          +
-                          {/* Native change fires when the picker closes; React's onChange fires on every drag. */}
-                          <input
-                            type="color"
-                            aria-label="Custom colour"
-                            defaultValue={g.hex}
-                            ref={(el) => {
-                              if (el) el.onchange = () => { setPickerFor(null); if (el.value !== g.hex) run('recolor_group', { p_session_id: sessionId, p_index: i, p_hex: el.value }) }
-                            }}
-                            className="absolute inset-0 size-full cursor-pointer opacity-0"
-                          />
-                        </label>
-                      </div>
-                    )}
-                  </div>
+                  <GroupHeader g={g} i={i} groups={groups} sessionId={sessionId} isOwner={isOwner} busy={busy} save={run} />
                   <ul className="space-y-1 p-4">
                     {g.members.map((m) => (
                       <li
