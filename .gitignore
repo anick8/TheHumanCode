@@ -49,3 +49,6 @@ playwright-report/
 
 # Impeccable design tooling (live config, review screenshots)
 .impeccable/
+
+# Supabase CLI local link state
+/supabase/
