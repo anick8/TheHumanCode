@@ -10,6 +10,7 @@ const POLL_MS = 3000
 // whole screen turns the group's colour. It reads only its own group.
 export default function GroupsPhone({ participant, onSwitch }) {
   const [group, setGroup] = useState(null)
+  const [teamName, setTeamName] = useState(null)
   const joinToken = participant?.join_token
 
   useEffect(() => {
@@ -18,7 +19,9 @@ export default function GroupsPhone({ participant, onSwitch }) {
     let cancelled = false
     const load = async () => {
       const { data, error } = await supabase.rpc('get_my_group', { p_join_token: joinToken })
-      if (!error && !cancelled) setGroup(data?.[0]?.group_index ?? null)
+      if (error || cancelled) return
+      setGroup(data?.[0]?.group_index ?? null)
+      setTeamName(data?.[0]?.group_name ?? null)
     }
     load()
     const timer = setInterval(load, POLL_MS)
@@ -41,7 +44,7 @@ export default function GroupsPhone({ participant, onSwitch }) {
         className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 px-6 text-center"
         style={{ background: color.hex, color: textOn(color.hex) }}
       >
-        <p className="font-display text-7xl font-bold uppercase break-words">{color.name}</p>
+        <p className="font-display text-7xl font-bold uppercase break-words">{teamName?.trim() || color.name}</p>
         <p className="text-xl font-semibold break-words">{participant?.name}</p>
       </div>
     )

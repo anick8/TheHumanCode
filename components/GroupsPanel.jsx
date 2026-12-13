@@ -8,6 +8,7 @@ import { groupMembers, groupsCsv, textOn } from '@/lib/groupPalette'
 export default function GroupsPanel({ sessionId }) {
   const [people, setPeople] = useState([])
   const [groupCount, setGroupCount] = useState(null)
+  const [names, setNames] = useState(null)
 
   useEffect(() => {
     const supabase = createClient()
@@ -15,11 +16,12 @@ export default function GroupsPanel({ sessionId }) {
     const load = async () => {
       const [{ data: rows }, { data: session }] = await Promise.all([
         supabase.from('participants').select('id, name, group_index').eq('session_id', sessionId).order('created_at'),
-        supabase.from('sessions').select('group_count').eq('id', sessionId).maybeSingle(),
+        supabase.from('sessions').select('group_count, group_names').eq('id', sessionId).maybeSingle(),
       ])
       if (cancelled || !rows || !session) return
       setPeople(rows)
       setGroupCount(session.group_count)
+      setNames(session.group_names)
     }
     load()
     const timer = setInterval(load, 5000)
@@ -29,7 +31,7 @@ export default function GroupsPanel({ sessionId }) {
     }
   }, [sessionId])
 
-  const groups = groupMembers(people, groupCount)
+  const groups = groupMembers(people, groupCount, names)
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([groupsCsv(groups)], { type: 'text/csv' }))
@@ -57,7 +59,7 @@ export default function GroupsPanel({ sessionId }) {
       </div>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {groups.map((g) => (
-          <div key={g.name} className="overflow-hidden rounded-xl border border-border">
+          <div key={g.hex} className="overflow-hidden rounded-xl border border-border">
             <h4 className="px-4 py-2 font-bold" style={{ background: g.hex, color: textOn(g.hex) }}>{g.name} · {g.members.length}</h4>
             <ul className="space-y-1 p-4">
               {g.members.map((m) => (
