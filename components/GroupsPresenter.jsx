@@ -14,18 +14,22 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
   const supabase = useMemo(() => createClient(), [])
   const [people, setPeople] = useState([])
   const [groupCount, setGroupCount] = useState(null) // null: lobby
+  const [names, setNames] = useState(null)
   const [wanted, setWanted] = useState(MIN_GROUPS)
   const [showQr, setShowQr] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [dragId, setDragId] = useState(null)
+  const [overIndex, setOverIndex] = useState(null)
 
   const refresh = useCallback(async () => {
     const [{ data: rows, error }, { data: session, error: sessionError }] = await Promise.all([
       supabase.from('participants').select('id, name, group_index').eq('session_id', sessionId).order('created_at'),
-      supabase.from('sessions').select('group_count').eq('id', sessionId).maybeSingle(),
+      supabase.from('sessions').select('group_count, group_names').eq('id', sessionId).maybeSingle(),
     ])
     if (error || sessionError || !session) return
     setPeople(rows || [])
     setGroupCount(session.group_count)
+    setNames(session.group_names)
   }, [supabase, sessionId])
 
   useEffect(() => {
@@ -48,7 +52,13 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
     setBusy(false)
   }
 
-  const groups = groupMembers(people, groupCount)
+  // Optimistic, so the name stays put until the next poll confirms the move.
+  const move = (id, index) => {
+    setPeople((rows) => rows.map((p) => (p.id === id ? { ...p, group_index: index } : p)))
+    run('move_to_group', { p_participant_id: id, p_index: index })
+  }
+
+  const groups = groupMembers(people, groupCount, names)
   const split = groups.length > 0
   const enough = people.length >= wanted
   const btn = 'rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed'
@@ -87,15 +97,58 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
         ) : (
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
             <ul data-testid="group-columns" className="grid min-w-0 flex-1 grid-cols-2 gap-4 md:grid-cols-4">
-              {groups.map((g) => (
-                <li key={g.name} className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
+              {groups.map((g, i) => (
+                <li
+                  key={g.hex}
+                  onDragOver={isOwner ? (e) => { e.preventDefault(); setOverIndex(i) } : undefined}
+                  onDragLeave={isOwner ? () => setOverIndex((o) => (o === i ? null : o)) : undefined}
+                  onDrop={isOwner ? (e) => {
+                    e.preventDefault()
+                    setOverIndex(null)
+                    const person = people.find((p) => p.id === dragId)
+                    if (person && person.group_index !== i) move(person.id, i)
+                    setDragId(null)
+                  } : undefined}
+                  className={`overflow-hidden rounded-2xl border bg-card shadow-lg ${overIndex === i ? 'border-foreground ring-4 ring-foreground/40' : 'border-border'}`}
+                >
                   <div className="flex items-baseline justify-between gap-2 px-4 py-3" style={{ background: g.hex, color: textOn(g.hex) }}>
-                    <h2 className="font-display text-2xl font-bold uppercase">{g.name}</h2>
+                    {isOwner ? (
+                      <input
+                        key={g.name}
+                        defaultValue={g.name}
+                        maxLength={30}
+                        aria-label={`Rename ${g.color} group`}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.currentTarget.blur()
+                          if (e.key === 'Escape') { e.currentTarget.value = g.name; e.currentTarget.blur() }
+                        }}
+                        onBlur={(e) => {
+                          const value = e.currentTarget.value.trim()
+                          if (value !== g.name) run('rename_group', { p_session_id: sessionId, p_index: i, p_name: value === g.color ? '' : value })
+                        }}
+                        className="min-w-0 flex-1 truncate rounded bg-transparent font-display text-2xl font-bold uppercase outline-none hover:bg-black/10 focus:bg-black/15"
+                      />
+                    ) : (
+                      <h2 className="font-display text-2xl font-bold uppercase">{g.name}</h2>
+                    )}
                     <span className="text-lg font-bold tabular-nums">{g.members.length}</span>
                   </div>
                   <ul className="space-y-1 p-4">
                     {g.members.map((m) => (
-                      <li key={m.id} className="break-words text-lg text-foreground">{m.name}</li>
+                      <li
+                        key={m.id}
+                        draggable={isOwner}
+                        tabIndex={isOwner ? 0 : undefined}
+                        onDragStart={isOwner ? (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', m.id); setDragId(m.id) } : undefined}
+                        onDragEnd={isOwner ? () => { setDragId(null); setOverIndex(null) } : undefined}
+                        onKeyDown={isOwner ? (e) => {
+                          const to = i + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)
+                          if (to !== i && to >= 0 && to < groups.length) { e.preventDefault(); move(m.id, to) }
+                        } : undefined}
+                        className={`break-words text-lg text-foreground ${isOwner ? 'cursor-grab rounded px-1 hover:bg-muted active:cursor-grabbing' : ''}`}
+                      >
+                        {m.name}
+                      </li>
                     ))}
                   </ul>
                 </li>

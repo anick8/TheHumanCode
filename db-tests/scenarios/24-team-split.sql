@@ -8,6 +8,7 @@ DECLARE
   v_token text;
   v_late text;
   v_err text;
+  v_pid uuid;
 BEGIN
   v_token := pg_temp.join_as(v_session, 'P1');
   FOR i IN 2..7 LOOP PERFORM pg_temp.join_as(v_session, 'P' || i); END LOOP;
@@ -60,7 +61,47 @@ BEGIN
     RAISE EXCEPTION 'Clear left the room split';
   END IF;
 
+  -- Names are by colour slot, trimmed, and a blank one reverts to the colour.
+  v_token := pg_temp.join_as(v_session, 'Q1');
+  PERFORM pg_temp.join_as(v_session, 'Q2');
+  PERFORM public.split_groups(v_session, 2);
+  PERFORM public.rename_group(v_session, 1, '  Tigers ');
+  IF (SELECT g.group_name FROM public.get_my_group(v_token) g)
+     IS DISTINCT FROM (CASE WHEN (SELECT group_index FROM public.participants WHERE join_token = v_token) = 1 THEN 'Tigers' END) THEN
+    RAISE EXCEPTION 'rename did not reach get_my_group';
+  END IF;
+  PERFORM public.split_groups(v_session, 2);
+  IF (SELECT group_names[2] FROM public.sessions WHERE id = v_session) <> 'Tigers' THEN
+    RAISE EXCEPTION 'a shuffle lost the team name';
+  END IF;
+  PERFORM public.rename_group(v_session, 1, '   ');
+  IF (SELECT group_names[2] FROM public.sessions WHERE id = v_session) IS NOT NULL THEN
+    RAISE EXCEPTION 'a blank name did not revert to the colour';
+  END IF;
+  IF pg_temp.error_of(format('SELECT public.rename_group(%L, 8, %L)', v_session, 'X')) IS NULL THEN
+    RAISE EXCEPTION 'an out-of-range group was renamed';
+  END IF;
+
+  -- Moving: lands in the chosen group; the lobby and out-of-range groups are refused.
+  PERFORM public.move_to_group((SELECT id FROM public.participants WHERE join_token = v_token), 0);
+  IF (SELECT group_index FROM public.participants WHERE join_token = v_token) <> 0 THEN
+    RAISE EXCEPTION 'move_to_group did not move';
+  END IF;
+  IF pg_temp.error_of(format('SELECT public.move_to_group(%L, 2)', (SELECT id FROM public.participants WHERE join_token = v_token))) IS NULL THEN
+    RAISE EXCEPTION 'moved into a group that does not exist';
+  END IF;
+  v_pid := (SELECT id FROM public.participants WHERE join_token = v_token);
+  PERFORM public.reset_groups(v_session);
+  IF pg_temp.error_of(format('SELECT public.move_to_group(%L, 0)', v_pid)) IS NULL THEN
+    RAISE EXCEPTION 'moved someone in the lobby';
+  END IF;
+  PERFORM public.split_groups(v_session, 2);
+
   PERFORM pg_temp.act_as_stranger();
+  v_err := pg_temp.error_of(format('SELECT public.rename_group(%L, 0, %L)', v_session, 'Mine'));
+  IF v_err IS NULL THEN RAISE EXCEPTION 'a stranger renamed a group'; END IF;
+  v_err := pg_temp.error_of(format('SELECT public.move_to_group(%L, 1)', v_pid));
+  IF v_err IS NULL THEN RAISE EXCEPTION 'a stranger moved someone'; END IF;
   v_err := pg_temp.error_of(format('SELECT public.split_groups(%L, 2)', v_session));
   IF v_err IS NULL THEN RAISE EXCEPTION 'a stranger split the room'; END IF;
   v_err := pg_temp.error_of(format('SELECT public.reset_groups(%L)', v_session));
