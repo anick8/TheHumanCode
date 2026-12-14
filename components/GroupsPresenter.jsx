@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import InstagramBadge from '@/components/InstagramBadge'
 import { createClient } from '@/lib/supabase/client'
 import GroupHeader from '@/components/GroupHeader'
-import { MIN_GROUPS, MAX_GROUPS, groupMembers } from '@/lib/groupPalette'
+import { MIN_GROUPS, MAX_GROUPS, groupMembers, categoryLabel, categoryCounts } from '@/lib/groupPalette'
 
 const POLL_MS = 3000
 
@@ -17,6 +17,8 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
   const [groupCount, setGroupCount] = useState(null) // null: lobby
   const [names, setNames] = useState(null)
   const [colors, setColors] = useState(null)
+  const [categories, setCategories] = useState(null)
+  const [draft, setDraft] = useState(null) // unsaved category rows; null shows the saved list
   // shortcut: the lobby count is page state, so a reload goes back to 2 cards; save it if hosts ask (group_count null means lobby).
   const [wanted, setWanted] = useState(MIN_GROUPS)
   const [showQr, setShowQr] = useState(true)
@@ -26,14 +28,15 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
 
   const refresh = useCallback(async () => {
     const [{ data: rows, error }, { data: session, error: sessionError }] = await Promise.all([
-      supabase.from('participants').select('id, name, group_index').eq('session_id', sessionId).order('created_at'),
-      supabase.from('sessions').select('group_count, group_names, group_colors').eq('id', sessionId).maybeSingle(),
+      supabase.from('participants').select('id, name, group_index, group_category').eq('session_id', sessionId).order('created_at'),
+      supabase.from('sessions').select('group_count, group_names, group_colors, group_categories').eq('id', sessionId).maybeSingle(),
     ])
     if (error || sessionError || !session) return
     setPeople(rows || [])
     setGroupCount(session.group_count)
     setNames(session.group_names)
     setColors(session.group_colors)
+    setCategories(session.group_categories)
   }, [supabase, sessionId])
 
   useEffect(() => {
@@ -54,6 +57,14 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
     if (error) onError?.(error.message)
     await refresh()
     setBusy(false)
+    return !error
+  }
+
+  const rows = draft ?? categories ?? []
+  const setRow = (i, label) => setDraft(rows.map((r, j) => (j === i ? { ...r, label } : r)))
+  const saveCategories = async () => {
+    const named = rows.filter((r) => r.label.trim())
+    if (await run('set_group_categories', { p_session_id: sessionId, p_categories: named })) setDraft(null)
   }
 
   // Optimistic, so the name stays put until the next poll confirms the move.
@@ -93,9 +104,38 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
                 </p>
                 <div className="flex max-w-3xl flex-wrap justify-center gap-2">
                   {people.map((p) => (
-                    <span key={p.id} className="rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground">{p.name}</span>
+                    <span key={p.id} className="rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground">
+                      {p.name}
+                      {categories && <span className="text-muted-foreground"> · {categoryLabel(categories, p.group_category)}</span>}
+                    </span>
                   ))}
                 </div>
+                <section data-testid="category-setup" className="w-full max-w-4xl rounded-2xl border border-border bg-card p-4 text-left shadow-lg">
+                  <h3 className="font-display text-lg font-bold text-foreground">Categories</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Optional. Each person picks one when they join, and every category is spread evenly across the groups. Use 2 to 8, set before people join.
+                  </p>
+                  <ul className="mt-3 space-y-2">
+                    {rows.map((r, i) => (
+                      <li key={r.id ?? `new-${i}`} className="flex items-center gap-2">
+                        <input
+                          value={r.label}
+                          maxLength={30}
+                          onChange={(e) => setRow(i, e.target.value)}
+                          aria-label={`Category ${i + 1}`}
+                          className="min-w-0 flex-1 rounded-lg border border-border px-3 py-2 text-foreground"
+                        />
+                        <button className={btn} onClick={() => setDraft(rows.filter((_, j) => j !== i))} aria-label={`Remove category ${i + 1}`}>Remove</button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button className={btn} onClick={() => setDraft([...rows, { label: '' }])} disabled={rows.length >= 8}>Add category</button>
+                    {draft && <button className={btn} onClick={saveCategories} disabled={busy}>Save categories</button>}
+                    {draft && <button className={btn} onClick={() => setDraft(null)}>Discard</button>}
+                    {!draft && categories && <p data-testid="category-counts" className="text-sm text-foreground">{categoryCounts(people, categories)}</p>}
+                  </div>
+                </section>
                 <ul data-testid="team-cards" className="grid w-full max-w-4xl grid-cols-2 gap-3 md:grid-cols-4">
                   {cards.map((g, i) => (
                     <li key={i} className="rounded-2xl border border-border bg-card shadow-lg">
@@ -124,6 +164,7 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
                   className={`rounded-2xl border bg-card shadow-lg ${overIndex === i ? 'border-foreground ring-4 ring-foreground/40' : 'border-border'}`}
                 >
                   <GroupHeader g={g} i={i} groups={groups} sessionId={sessionId} isOwner={isOwner} busy={busy} save={run} />
+                  {categories && <p data-testid="group-category-counts" className="px-4 pt-3 text-sm text-muted-foreground">{categoryCounts(g.members, categories)}</p>}
                   <ul className="space-y-1 p-4">
                     {g.members.map((m) => (
                       <li
@@ -139,6 +180,7 @@ export default function GroupsPresenter({ sessionId, isOwner, voteUrl, onError, 
                         className={`break-words text-lg text-foreground ${isOwner ? 'cursor-grab rounded px-1 hover:bg-muted active:cursor-grabbing' : ''}`}
                       >
                         {m.name}
+                        {categories && <span className="text-sm text-muted-foreground"> · {categoryLabel(categories, m.group_category)}</span>}
                       </li>
                     ))}
                   </ul>

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { groupMembers, groupsCsv, textOn } from '@/lib/groupPalette'
+import { groupMembers, groupsCsv, textOn, categoryLabel, categoryCounts } from '@/lib/groupPalette'
 
 // Session page: the current split (made on the presenter screen) and its CSV.
 export default function GroupsPanel({ sessionId }) {
@@ -10,20 +10,22 @@ export default function GroupsPanel({ sessionId }) {
   const [groupCount, setGroupCount] = useState(null)
   const [names, setNames] = useState(null)
   const [colors, setColors] = useState(null)
+  const [categories, setCategories] = useState(null)
 
   useEffect(() => {
     const supabase = createClient()
     let cancelled = false
     const load = async () => {
       const [{ data: rows }, { data: session }] = await Promise.all([
-        supabase.from('participants').select('id, name, group_index').eq('session_id', sessionId).order('created_at'),
-        supabase.from('sessions').select('group_count, group_names, group_colors').eq('id', sessionId).maybeSingle(),
+        supabase.from('participants').select('id, name, group_index, group_category').eq('session_id', sessionId).order('created_at'),
+        supabase.from('sessions').select('group_count, group_names, group_colors, group_categories').eq('id', sessionId).maybeSingle(),
       ])
       if (cancelled || !rows || !session) return
       setPeople(rows)
       setGroupCount(session.group_count)
       setNames(session.group_names)
       setColors(session.group_colors)
+      setCategories(session.group_categories)
     }
     load()
     const timer = setInterval(load, 5000)
@@ -36,7 +38,7 @@ export default function GroupsPanel({ sessionId }) {
   const groups = groupMembers(people, groupCount, names, colors)
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([groupsCsv(groups)], { type: 'text/csv' }))
+    const url = URL.createObjectURL(new Blob([groupsCsv(groups, categories)], { type: 'text/csv' }))
     const a = document.createElement('a')
     a.href = url
     a.download = 'groups.csv'
@@ -63,9 +65,10 @@ export default function GroupsPanel({ sessionId }) {
         {groups.map((g, i) => (
           <div key={i} className="overflow-hidden rounded-xl border border-border">
             <h4 className="px-4 py-2 font-bold" style={{ background: g.hex, color: textOn(g.hex) }}>{g.name} · {g.members.length}</h4>
+            {categories && <p className="px-4 pt-3 text-xs text-muted-foreground">{categoryCounts(g.members, categories)}</p>}
             <ul className="space-y-1 p-4">
               {g.members.map((m) => (
-                <li key={m.id} className="break-words text-foreground">{m.name}</li>
+                <li key={m.id} className="break-words text-foreground">{m.name}{categories && <span className="text-xs text-muted-foreground"> · {categoryLabel(categories, m.group_category)}</span>}</li>
               ))}
             </ul>
           </div>

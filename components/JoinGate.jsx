@@ -9,6 +9,7 @@ import { WHEEL_LABEL_MAX } from '@/lib/wheelEntries'
 export default function JoinGate({ session, onJoined, removed = false }) {
   const [name, setName] = useState('')
   const [externalId, setExternalId] = useState('')
+  const [category, setCategory] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [full, setFull] = useState(false)
@@ -20,6 +21,7 @@ export default function JoinGate({ session, onJoined, removed = false }) {
   const typeCopy = copyFor(session?.session_type)
   const isWheel = session?.session_type === 'wheel'
   const isPictionary = session?.session_type === 'pictionary'
+  const categories = session?.session_type === 'groups' ? session?.group_categories : null
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -34,6 +36,11 @@ export default function JoinGate({ session, onJoined, removed = false }) {
       return
     }
 
+    if (categories?.length && !category) {
+      setError('Choose a category to join.')
+      return
+    }
+
     setSubmitting(true)
     try {
       const joinToken = generateJoinToken()
@@ -42,6 +49,7 @@ export default function JoinGate({ session, onJoined, removed = false }) {
         p_name: name.trim() || null,
         p_external_id: externalId.trim() || null,
         p_join_token: joinToken,
+        ...(categories?.length ? { p_category: category } : {}),
       })
       if (rpcError) throw rpcError
 
@@ -141,6 +149,25 @@ export default function JoinGate({ session, onJoined, removed = false }) {
                 className="block w-full rounded-lg border border-border px-4 py-3 text-foreground shadow-sm focus:border-ring focus:ring-2 focus:ring-ring focus:ring-opacity-20"
                 placeholder="Your name"
               />
+            </div>
+          )}
+
+          {categories?.length > 0 && (
+            <div>
+              <label htmlFor="join-category" className="block text-sm font-medium text-foreground mb-2">
+                Category
+              </label>
+              <select
+                id="join-category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="block w-full rounded-lg border border-border bg-card px-4 py-3 text-foreground shadow-sm focus:border-ring focus:ring-2 focus:ring-ring focus:ring-opacity-20"
+              >
+                <option value="">Choose one…</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.label}</option>
+                ))}
+              </select>
             </div>
           )}
 
