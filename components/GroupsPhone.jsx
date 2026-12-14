@@ -12,6 +12,7 @@ export default function GroupsPhone({ participant, onSwitch }) {
   const [group, setGroup] = useState(null)
   const [teamName, setTeamName] = useState(null)
   const [teamHex, setTeamHex] = useState(null)
+  const [category, setCategory] = useState(null)
   const joinToken = participant?.join_token
 
   useEffect(() => {
@@ -24,6 +25,7 @@ export default function GroupsPhone({ participant, onSwitch }) {
       setGroup(data?.[0]?.group_index ?? null)
       setTeamName(data?.[0]?.group_name ?? null)
       setTeamHex(data?.[0]?.group_color ?? null)
+      setCategory(data?.[0]?.group_category ?? null)
     }
     load()
     const timer = setInterval(load, POLL_MS)
@@ -48,6 +50,7 @@ export default function GroupsPhone({ participant, onSwitch }) {
       >
         <p className="font-display text-7xl font-bold uppercase break-words">{teamName?.trim() || color.name}</p>
         <p className="text-xl font-semibold break-words">{participant?.name}</p>
+        {category && <p className="text-lg break-words opacity-80">{category}</p>}
       </div>
     )
   }
